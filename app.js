@@ -36,7 +36,11 @@ const countPapers = (list) => list.reduce((a, c) => a + c.papers.length, 0);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const ordinal = (n) => n + ({ 1: "st", 2: "nd", 3: "rd" }[n] || "th");
 const esc = (s) => String(s).replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[m]);
-const subjectHref = (c) => `#/year/${yearOfSem(c.sem)}/sem/${c.sem}/${c.code}`;
+const semPath = (s) => `/year/${yearOfSem(s)}/sem/${s}`;
+const subjectHref = (c) => `${semPath(c.sem)}/${c.code}`;
+const slug = (p) => `${p.title}-${p.year}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const paperHref = (c, p) => `${subjectHref(c)}/${slug(p)}`;
+const fileUrl = (p) => "/" + p.file.replace(/^\//, "");
 
 /* ---------- kawaii letters ---------- */
 function kawaii(el, color) {
@@ -89,7 +93,7 @@ function buildHome() {
           <span class="num" aria-hidden="true">0${y.n}</span>
         </button>
       </div>`;
-    el.querySelector("button").addEventListener("click", () => (location.hash = `#/year/${y.n}`));
+    el.querySelector("button").addEventListener("click", () => navigate(semPath(a)));
     wrap.appendChild(el);
     const o = orb(el.querySelector(".orb"), { size: 46, state: y.state, shape: y.shape, speed: 0.7 });
     o.pause();
@@ -111,7 +115,7 @@ function buildHome() {
   $$(".social, .maker .made-for").forEach((el) => io.observe(el));
 
   // One marquee of every subject (doubled so the loop is seamless)
-  const chips = DATA.map((c) => `<a href="${subjectHref(c)}" style="--c:${YEARS[yearOfSem(c.sem) - 1].color}"><b>${c.code}</b>${esc(c.name)}</a>`).join("");
+  const chips = DATA.map((c) => `<a href="${subjectHref(c)}" data-nav style="--c:${YEARS[yearOfSem(c.sem) - 1].color}"><b>${c.code}</b>${esc(c.name)}</a>`).join("");
   $("#marquee").innerHTML = chips + `<span aria-hidden="true" class="dup">${chips}</span>`;
   $$("#marquee .dup a").forEach((a) => a.setAttribute("tabindex", "-1"));
 
@@ -132,12 +136,12 @@ function buildHome() {
 /* ---------- year / semester view ---------- */
 function showYear(yn, sem) {
   const y = YEARS[yn - 1];
-  if (!y) return (location.hash = "#/");
+  if (!y) return navigate("/", true);
   const sems = semsOf(yn);
   if (!sems.includes(sem)) sem = sems[0];
   $("#view").style.setProperty("--c", y.color);
 
-  $("#crumbs").innerHTML = `<a href="#/"><i class="ph ph-arrow-left" aria-hidden="true"></i>All years</a><span aria-hidden="true">/</span><span>${y.label}</span>`;
+  $("#crumbs").innerHTML = `<a href="/" data-nav><i class="ph ph-arrow-left" aria-hidden="true"></i>All years</a><span aria-hidden="true">/</span><span>${y.label}</span>`;
   const title = $("#viewTitle");
   title.dataset.text = y.label.toLowerCase();
   kawaii(title, y.color);
@@ -152,7 +156,7 @@ function showYear(yn, sem) {
     .join("");
   $("#semTabs").onclick = (e) => {
     const b = e.target.closest(".tab");
-    if (b) location.hash = `#/year/${yn}/sem/${b.dataset.sem}`;
+    if (b) navigate(semPath(+b.dataset.sem));
   };
 
   const grid = $("#subjects");
@@ -177,11 +181,11 @@ function showYear(yn, sem) {
         <ul class="papers">
           ${c.papers.map((p) => `
             <li class="paper">
-              <a class="open" href="${p.file}" data-view="${p.file}" data-title="${esc(`${c.name}, ${p.title} ${p.year}`)}">
+              <a class="open" href="${paperHref(c, p)}" data-nav>
                 <i class="ph ph-file-text" aria-hidden="true"></i>
                 <span class="t">${esc(p.title)}</span><span class="yr">${esc(p.year)}</span>
               </a>
-              <a class="dl" href="${p.file}" download="${c.code}-${p.title.replace(/\s+/g, "-")}-${String(p.year).replace(/\s+/g, "-")}.pdf" aria-label="Download ${esc(p.title)} ${esc(p.year)}"><i class="ph ph-download-simple" aria-hidden="true"></i></a>
+              <a class="dl" href="${fileUrl(p)}" download="${c.code}-${p.title.replace(/\s+/g, "-")}-${String(p.year).replace(/\s+/g, "-")}.pdf" aria-label="Download ${esc(p.title)} ${esc(p.year)}"><i class="ph ph-download-simple" aria-hidden="true"></i></a>
             </li>`).join("")}
         </ul>
       </article>`)
@@ -200,7 +204,8 @@ document.addEventListener("pointermove", (e) => {
 /* ---------- pdf viewer ---------- */
 const viewer = $("#viewer"), frame = $("#viewerFrame"), loading = $("#viewerLoading");
 let loadingOrb;
-function openViewer(file, title) {
+function openViewer(file, title, key) {
+  frame.dataset.file = key;
   $("#viewerTitle").textContent = title;
   $("#viewerDownload").href = file;
   $("#viewerOpen").href = file;
@@ -220,16 +225,17 @@ frame.addEventListener("load", () => {
 function closeViewer() {
   if (viewer.hidden) return;
   viewer.hidden = true;
+  frame.dataset.file = "";
   frame.src = "about:blank";
   document.body.style.overflow = "";
 }
-document.addEventListener("click", (e) => {
-  const a = e.target.closest("[data-view]");
-  if (!a || e.ctrlKey || e.metaKey) return;
-  e.preventDefault();
-  openViewer(a.dataset.view, a.dataset.title);
-});
-$("#viewerClose").addEventListener("click", closeViewer);
+// Close returns to the subject the paper belongs to (or steps back in history).
+function leaveViewer() {
+  if (viewer.hidden) return;
+  if (history.state?.fromSite) history.back();
+  else navigate(location.pathname.replace(/\/[^/]+$/, ""), true);
+}
+$("#viewerClose").addEventListener("click", leaveViewer);
 
 /* ---------- search ---------- */
 const search = $("#search"), input = $("#searchInput"), results = $("#searchResults");
@@ -241,7 +247,7 @@ function renderSearch(q) {
   active = 0;
   const hits = DATA.filter((c) => !q || c.code.toLowerCase().includes(q) || (c.newCode || "").toLowerCase().includes(q) || c.name.toLowerCase().includes(q)).slice(0, 30);
   results.innerHTML = hits.length
-    ? hits.map((c, i) => `<li><a class="${i === 0 ? "on" : ""}" href="${subjectHref(c)}" style="--c:${YEARS[yearOfSem(c.sem) - 1].color}"><span class="sn"><b>${c.code}</b>${esc(c.name)}</span><small>Sem ${c.sem}, ${plural(c.papers.length, "paper")}</small></a></li>`).join("")
+    ? hits.map((c, i) => `<li><a class="${i === 0 ? "on" : ""}" href="${subjectHref(c)}" data-nav style="--c:${YEARS[yearOfSem(c.sem) - 1].color}"><span class="sn"><b>${c.code}</b>${esc(c.name)}</span><small>Sem ${c.sem}, ${plural(c.papers.length, "paper")}</small></a></li>`).join("")
     : `<li class="none">Nothing matches "${esc(q)}". Try a course code like CSET207.</li>`;
 }
 function move(d) {
@@ -257,35 +263,72 @@ input.addEventListener("input", () => renderSearch(input.value));
 input.addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
   if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
-  if (e.key === "Enter") { const a = $("a.on", results); if (a) { location.hash = a.getAttribute("href"); closeSearch(); } }
+  if (e.key === "Enter") { const a = $("a.on", results); if (a) { closeSearch(); navigate(a.getAttribute("href")); } }
 });
-search.addEventListener("click", (e) => { if (e.target === search || e.target.closest("a")) closeSearch(); });
+search.addEventListener("click", (e) => { if (e.target === search) closeSearch(); });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { closeViewer(); closeSearch(); }
+  if (e.key === "Escape") { if (!search.hidden) closeSearch(); else leaveViewer(); }
   if (e.key === "/" && search.hidden && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) { e.preventDefault(); openSearch(); }
 });
 
-/* ---------- router ---------- */
+/* ---------- router ----------
+   Real paths (/year/2/sem/3/CSET201/mid-semester-2025) so Vercel Analytics counts
+   every year, semester, subject and opened paper as its own page. */
+function navigate(path, replace = false) {
+  if (path === location.pathname) return route();
+  history[replace ? "replaceState" : "pushState"]({ fromSite: true }, "", path);
+  route();
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-nav]");
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+  e.preventDefault();
+  navigate(a.getAttribute("href"));
+});
+
+let lastSem = null;
 function route() {
-  const m = location.hash.match(/^#\/year\/(\d)(?:\/sem\/(\d))?(?:\/(\w+))?/);
-  closeViewer();
-  if (m) {
-    $("#home").hidden = true;
-    $("#view").hidden = false;
-    showYear(+m[1], m[2] ? +m[2] : undefined);
-    const el = m[3] && document.getElementById(m[3]);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-      el.classList.add("flash");
-      setTimeout(() => el.classList.remove("flash"), 1600);
-    } else window.scrollTo(0, 0);
-  } else {
+  // old #/year/... links keep working
+  if (location.hash.startsWith("#/")) history.replaceState(null, "", location.hash.slice(1) || "/");
+  const m = location.pathname.match(/^\/year\/(\d)(?:\/sem\/(\d))?(?:\/(\w+))?(?:\/([\w-]+))?\/?$/);
+  if (!m) {
+    closeViewer();
+    lastSem = null;
+    if (location.pathname !== "/") history.replaceState(null, "", "/");
     $("#view").hidden = true;
     $("#home").hidden = false;
     window.scrollTo(0, 0);
+    document.title = "bupyqs | Previous year question papers";
+    return;
   }
+  const yn = +m[1], sem = m[2] ? +m[2] : semsOf(yn)[0];
+  if (!m[2]) history.replaceState(history.state, "", semPath(sem));
+  $("#home").hidden = true;
+  $("#view").hidden = false;
+  const sameSem = lastSem === sem;
+  if (!sameSem) showYear(yn, sem);
+  lastSem = sem;
+
+  const subj = m[3] && DATA.find((c) => c.code === m[3] && c.sem === sem);
+  const paper = subj && m[4] && subj.papers.find((p) => slug(p) === m[4]);
+  if (paper) {
+    document.title = `${subj.name}, ${paper.title} ${paper.year} | bupyqs`;
+    if (viewer.hidden || frame.dataset.file !== paper.file) openViewer(fileUrl(paper), `${subj.name}, ${paper.title} ${paper.year}`, paper.file);
+    return;
+  }
+  const wasOpen = !viewer.hidden;
+  closeViewer();
+  const y = YEARS[yn - 1];
+  document.title = `${subj ? subj.name : `${y ? y.label : "Year"}, semester ${sem}`} | bupyqs`;
+  if (wasOpen) return; // closing a paper: stay where the student was
+  const el = subj && document.getElementById(subj.code);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("flash");
+    setTimeout(() => el.classList.remove("flash"), 1600);
+  } else if (!sameSem) window.scrollTo(0, 0);
 }
 
 buildHome();
-window.addEventListener("hashchange", route);
+window.addEventListener("popstate", route);
 route();

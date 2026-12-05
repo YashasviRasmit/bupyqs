@@ -1,0 +1,6 @@
+{
+  "cleanUrls": false,
+  "rewrites": [
+    { "source": "/year/:path*", "destination": "/index.html" }
+  ]
+}
