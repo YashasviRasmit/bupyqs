@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { fit, homeTitle, semTitle, subjectTitle, paperTitle } from "../seo.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://bupyqs.vercel.app";
@@ -37,7 +38,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "
 const list = (items) => (items.length < 3 ? items.join(" and ") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 const clip = (s, n = 158) => (s.length <= n ? s : s.slice(0, s.lastIndexOf(" ", n - 1)) + "…");
 
-function head({ title, description, path, crumbs }) {
+function head({ title, description, path, crumbs, noindex }) {
   const url = SITE + path;
   const ld = crumbs
     ? {
@@ -57,7 +58,7 @@ function head({ title, description, path, crumbs }) {
   return `<!-- seo: tools/prerender.mjs rewrites this block for every page -->
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}" />
-  <link rel="canonical" href="${url}" />
+  ${noindex ? '<meta name="robots" content="noindex" />' : `<link rel="canonical" href="${url}" />`}
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="bupyqs" />
   <meta property="og:title" content="${esc(title)}" />
@@ -100,7 +101,7 @@ function semesterBody(sem) {
   return { crumbs, title: yearLabel(yn).toLowerCase(), sub, tabs, grid };
 }
 
-function page(path, meta, sem) {
+function page(path, meta, sem, paper) {
   let html = template.replace(/<!-- seo:[\s\S]*?<!-- \/seo -->/, head({ ...meta, path }));
   if (sem) {
     const b = semesterBody(sem);
@@ -113,6 +114,19 @@ function page(path, meta, sem) {
       .replace('<div class="tabs" id="semTabs" role="tablist"></div>', `<div class="tabs" id="semTabs" role="tablist">${b.tabs}</div>`)
       .replace('<div class="subjects" id="subjects"></div>', `<div class="subjects" id="subjects">${b.grid}</div>`);
   }
+  if (paper) {
+    // the viewer is already open on this paper; app.js sees data-file matches and leaves it alone
+    const { c, p } = paper;
+    const file = fileUrl(p);
+    html = html
+      .replace("<body>", '<body style="overflow: hidden">')
+      .replace('<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle" hidden>', '<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">')
+      .replace('<div class="viewer-title" id="viewerTitle"></div>', `<h2 class="viewer-title" id="viewerTitle">${esc(c.name)}, ${esc(p.title)} ${esc(p.year)}</h2>`)
+      .replace('<a id="viewerDownload" class="pill" download>', `<a id="viewerDownload" class="pill" href="${file}" download>`)
+      .replace('<a id="viewerOpen" class="pill ghost" target="_blank" rel="noopener">', `<a id="viewerOpen" class="pill ghost" href="${file}" target="_blank" rel="noopener">`)
+      .replace('<div class="viewer-loading" id="viewerLoading">', '<div class="viewer-loading" id="viewerLoading" hidden>')
+      .replace('<iframe id="viewerFrame" title="Question paper"></iframe>', `<iframe id="viewerFrame" class="ready" title="${esc(c.name)} ${esc(p.title)} ${esc(p.year)} question paper" src="${file}" data-file="${esc(p.file)}"></iframe>`);
+  }
   const file = join(ROOT, path, "index.html");
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html);
@@ -122,28 +136,48 @@ function page(path, meta, sem) {
 const urls = [];
 rmSync(join(ROOT, "year"), { recursive: true, force: true });
 
-// home: only the <head> changes (index.html already holds the home block)
+// first candidate that fits, so titles and descriptions are never cut mid-sentence
+const D = 158;
+
+// home: only the <head> and the marquee change (index.html already holds the home block)
 const total = countPapers(DATA);
 const homeMeta = {
-  title: `${UNI} Previous Year Question Papers, B.Tech CSE | bupyqs`,
-  description: `Free previous year question papers (PYQs) for ${UNI} B.Tech CSE: ${total} mid and end semester papers across ${DATA.length} subjects, sorted by year, semester and subject.`,
+  title: homeTitle(),
+  description: `Free previous year question papers for ${UNI} B.Tech CSE: ${total} mid and end semester papers across ${DATA.length} subjects, sorted by year, semester and subject.`,
 };
-writeFileSync(join(ROOT, "index.html"), template.replace(/<!-- seo:[\s\S]*?<!-- \/seo -->/, head({ ...homeMeta, path: "/" })));
+// every subject linked from the home page's HTML (app.js re-renders the same marquee)
+const colors = ["var(--y1)", "var(--y2)", "var(--y3)", "var(--y4)"];
+const chips = DATA.map((c) => `<a href="${subjectHref(c)}" data-nav style="--c:${colors[yearOfSem(c.sem) - 1]}"><b>${c.code}</b>${esc(c.name)}</a>`).join("");
+const home = template
+  .replace(/<!-- seo:[\s\S]*?<!-- \/seo -->/, head({ ...homeMeta, path: "/" }))
+  .replace(/<div class="track" id="marquee">[\s\S]*?<\/div><\/div>/, `<div class="track" id="marquee">${chips}</div></div>`);
+writeFileSync(join(ROOT, "index.html"), home);
 urls.push("/");
+
+// 404: Vercel serves this for unknown addresses with a real 404 status; the app shows the home page
+writeFileSync(
+  join(ROOT, "404.html"),
+  home.replace(/<!-- seo:[\s\S]*?<!-- \/seo -->/, head({ title: "Page not found | bupyqs", description: homeMeta.description, path: "/", noindex: true })),
+);
 
 for (let yn = 1; yn <= 4; yn++) {
   for (const sem of semsOf(yn)) {
     const subs = subjectsIn(sem);
+    const n = countPapers(subs);
     const semCrumbs = [["Home", "/"], [`${yearLabel(yn)}, semester ${sem}`, semPath(sem)]];
+    const names = subs.map((c) => c.name);
     page(
       semPath(sem),
       {
-        title: `Semester ${sem} Previous Year Papers (${yearLabel(yn)}), ${UNI} B.Tech CSE | bupyqs`,
-        description: clip(
-          subs.length
-            ? `${plural(countPapers(subs), "previous year paper")} for ${UNI} B.Tech CSE semester ${sem}: ${list(subs.map((c) => c.name))}.`
-            : `${UNI} B.Tech CSE semester ${sem} (${yearLabel(yn)}). This semester is mostly project work, so there are no exam papers yet.`,
-        ),
+        title: semTitle(sem),
+        description: subs.length
+          ? fit(
+              D,
+              `${plural(n, "previous year paper")} for ${UNI} B.Tech CSE semester ${sem}: ${list(names)}.`,
+              `${plural(n, "previous year paper")} for ${UNI} B.Tech CSE semester ${sem}, including ${list(names.slice(0, 2))}.`,
+              `${plural(n, "previous year paper")} for ${UNI} B.Tech CSE semester ${sem}, across ${plural(subs.length, "subject")}.`,
+            )
+          : `${UNI} B.Tech CSE semester ${sem} (${yearLabel(yn)}) is mostly project work, so there are no exam papers for it yet.`,
         crumbs: semCrumbs,
       },
       sem,
@@ -154,8 +188,14 @@ for (let yn = 1; yn <= 4; yn++) {
       page(
         subjectHref(c),
         {
-          title: `${c.name} (${codes}) Previous Year Question Papers | ${UNI} | bupyqs`,
-          description: clip(`${c.name} (${codes}) previous year question papers for ${UNI} B.Tech CSE semester ${sem}: ${list(c.papers.map((p) => `${p.title} ${p.year}`))}. Free to view and download.`),
+          title: subjectTitle(c),
+          description: fit(
+            D,
+            `${c.name} (${codes}) previous year papers, ${UNI} B.Tech CSE semester ${sem}: ${list(c.papers.map((p) => `${p.title} ${p.year}`))}. Free to view and download.`,
+            `${c.name} (${codes}) previous year papers, ${UNI} B.Tech CSE semester ${sem}: ${list(c.papers.map((p) => `${p.title} ${p.year}`))}.`,
+            `${plural(c.papers.length, "previous year paper")} for ${c.name} (${codes}), ${UNI} B.Tech CSE semester ${sem}. Free to view and download.`,
+            `${plural(c.papers.length, "previous year paper")} for ${c.name} (${codes}), ${UNI} B.Tech CSE.`,
+          ),
           crumbs: subCrumbs,
         },
         sem,
@@ -164,11 +204,17 @@ for (let yn = 1; yn <= 4; yn++) {
         page(
           paperHref(c, p),
           {
-            title: `${c.name} ${p.title} ${p.year} Question Paper (${c.code}) | ${UNI} | bupyqs`,
-            description: clip(`${c.name} (${codes}) ${p.title} ${p.year} question paper from ${UNI} B.Tech CSE semester ${sem}. View it in your browser or download the PDF for free.`),
+            title: paperTitle(c, p),
+            description: fit(
+              D,
+              `${c.name} (${codes}) ${p.title} ${p.year} question paper, ${UNI} B.Tech CSE semester ${sem}. View it online or download the PDF free.`,
+              `${c.name} (${codes}) ${p.title} ${p.year} question paper, ${UNI} B.Tech CSE. View it online or download the PDF.`,
+              `${c.name} ${p.title} ${p.year} question paper, ${UNI}. View it online or download the PDF.`,
+            ),
             crumbs: [...subCrumbs, [`${p.title} ${p.year}`, paperHref(c, p)]],
           },
           sem,
+          { c, p },
         );
       }
     }

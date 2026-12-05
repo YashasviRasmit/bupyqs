@@ -6,3 +6,4 @@
 # written by tools/prerender.mjs on every deploy
 /year/
 /sitemap.xml
+/404.html

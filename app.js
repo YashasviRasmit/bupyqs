@@ -1,5 +1,6 @@
 import { mountOrb } from "./vendor/thinking-orbs/orb-core.js";
 import { cube, octahedron, torus } from "./vendor/thinking-orbs/shapes.js";
+import { homeTitle, semTitle, subjectTitle, paperTitle } from "./seo.js?v=1";
 
 const DATA = window.PYQ_DATA;
 const EXTRA = window.SYLLABUS_EXTRA || [];
@@ -232,7 +233,7 @@ function closeViewer() {
 function leaveViewer() {
   if (viewer.hidden) return;
   if (history.state?.fromSite) history.back();
-  else navigate(location.pathname.replace(/\/[^/]+$/, ""), true);
+  else navigate(location.pathname.replace(/\/+$/, "").replace(/\/[^/]+$/, ""), true);
 }
 $("#viewerClose").addEventListener("click", leaveViewer);
 
@@ -306,7 +307,7 @@ function route() {
     $("#view").hidden = true;
     $("#home").hidden = false;
     window.scrollTo(0, 0);
-    setHead("Bennett University Previous Year Question Papers, B.Tech CSE | bupyqs", "/");
+    setHead(homeTitle(), "/");
     return;
   }
   const yn = +m[1], sem = m[2] ? +m[2] : semsOf(yn)[0];
@@ -320,17 +321,14 @@ function route() {
   const subj = m[3] && DATA.find((c) => c.code === m[3] && c.sem === sem);
   const paper = subj && m[4] && subj.papers.find((p) => slug(p) === m[4]);
   if (paper) {
-    setHead(`${subj.name} ${paper.title} ${paper.year} Question Paper (${subj.code}) | Bennett University | bupyqs`, paperHref(subj, paper));
+    setHead(paperTitle(subj, paper), paperHref(subj, paper));
     if (viewer.hidden || frame.dataset.file !== paper.file) openViewer(fileUrl(paper), `${subj.name}, ${paper.title} ${paper.year}`, paper.file);
     return;
   }
   const wasOpen = !viewer.hidden;
   closeViewer();
   const y = YEARS[yn - 1];
-  setHead(subj
-    ? `${subj.name} (${subj.newCode ? `${subj.code} / ${subj.newCode}` : subj.code}) Previous Year Question Papers | Bennett University | bupyqs`
-    : `Semester ${sem} Previous Year Papers (${y ? y.label : "Year"}), Bennett University B.Tech CSE | bupyqs`,
-    subj ? subjectHref(subj) : semPath(sem));
+  setHead(subj ? subjectTitle(subj) : semTitle(sem), subj ? subjectHref(subj) : semPath(sem));
   if (wasOpen) return; // closing a paper: stay where the student was
   const el = subj && document.getElementById(subj.code);
   if (el) {

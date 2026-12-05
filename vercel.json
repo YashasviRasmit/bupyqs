@@ -2,7 +2,11 @@
   "buildCommand": "node tools/prerender.mjs",
   "outputDirectory": ".",
   "cleanUrls": false,
-  "rewrites": [
-    { "source": "/year/:path*", "destination": "/index.html" }
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/year/1", "destination": "/year/1/sem/1", "permanent": true },
+    { "source": "/year/2", "destination": "/year/2/sem/3", "permanent": true },
+    { "source": "/year/3", "destination": "/year/3/sem/5", "permanent": true },
+    { "source": "/year/4", "destination": "/year/4/sem/7", "permanent": true }
   ]
 }

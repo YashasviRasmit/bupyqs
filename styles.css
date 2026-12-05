@@ -336,7 +336,7 @@ kbd { font: 600 11px/1 var(--body); padding: 5px 8px; border-radius: 999px; back
 }
 @keyframes fade { from { opacity: 0; } }
 .viewer-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.viewer-title { font: 600 18px/1.2 var(--display); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-title { margin: 0; font: 600 18px/1.2 var(--display); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .viewer-actions { display: flex; gap: 8px; }
 .viewer-body { position: relative; flex: 1; border-radius: var(--r-surface); overflow: hidden; background: var(--surface); }
 .viewer-loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--ink-2); font-size: 14px; }
