@@ -1,4 +1,5 @@
 {
+  "installCommand": "echo No dependencies to install",
   "buildCommand": "node tools/prerender.mjs",
   "outputDirectory": ".",
   "cleanUrls": false,
