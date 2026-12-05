@@ -175,16 +175,18 @@ kbd { font: 600 11px/1 var(--body); padding: 5px 8px; border-radius: 999px; back
 .ycard .sems { position: absolute; left: 22px; bottom: 18px; display: flex; gap: 6px; z-index: 1; }
 .chip { font-size: 11.5px; font-weight: 500; padding: 5px 10px; border-radius: 999px; background: rgba(11, 10, 15, .55); border: 1px solid var(--line); color: var(--ink-2); }
 .ycard .num {
-  position: absolute; right: 12px; bottom: -14px; z-index: 0;
-  font: 700 84px/1 var(--display); letter-spacing: -0.02em;
-  /* solid fill fading downward: an outline stroke would trace the variable font's overlapping contours */
+  /* sits fully inside the card, level with the sem chips, clear of the rounded corner */
+  position: absolute; right: 22px; bottom: 14px; z-index: 0;
+  font: 700 60px/.8 var(--display); letter-spacing: .04em;
+  font-variant-numeric: tabular-nums;
+  /* solid fill, softly fading: an outline stroke would trace the variable font's overlapping contours */
   color: transparent;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 34%, transparent), color-mix(in srgb, var(--c) 4%, transparent) 85%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 42%, transparent), color-mix(in srgb, var(--c) 14%, transparent));
   -webkit-background-clip: text; background-clip: text;
   pointer-events: none;
   transition: transform .6s var(--spring);
 }
-.ycard:hover .num { transform: translateY(-10px) rotate(-6deg); }
+.ycard:hover .num { transform: translateY(-4px); }
 
 /* ---------- marquee (the page's only one) ---------- */
 .marquee {
