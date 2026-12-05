@@ -2,3 +2,7 @@
 
 .vercel
 .env*
+
+# written by tools/prerender.mjs on every deploy
+/year/
+/sitemap.xml

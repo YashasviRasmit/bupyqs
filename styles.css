@@ -141,8 +141,8 @@ kbd { font: 600 11px/1 var(--body); padding: 5px 8px; border-radius: 999px; back
   50% { transform: translate(var(--fx), calc(var(--fy) * -1)) rotate(1.2deg); }
   100% { transform: translate(calc(var(--fx) * -.6), var(--fy)) rotate(-1.2deg); }
 }
-.ycard button {
-  position: relative; display: block; width: 100%; height: 100%; text-align: left; overflow: hidden;
+.ycard .card {
+  position: relative; display: block; width: 100%; height: 100%; text-align: left; overflow: hidden; color: inherit; text-decoration: none;
   padding: 20px 22px; border-radius: var(--r-surface);
   border: 1px solid rgba(255, 255, 255, .12);
   background:
@@ -152,23 +152,23 @@ kbd { font: 600 11px/1 var(--body); padding: 5px 8px; border-radius: 999px; back
   transition: transform .5s var(--spring), box-shadow .5s, border-color .3s;
 }
 /* glass sheen sweep (originkit-inspired) + cursor spotlight (21st.dev-inspired) */
-.ycard button::before, .ycard button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
-.ycard button::before {
+.ycard .card::before, .ycard .card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.ycard .card::before {
   background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, .14) 48%, transparent 60%);
   transform: translateX(-120%); transition: transform 1s var(--ease);
 }
-.ycard button::after {
+.ycard .card::after {
   opacity: 0; transition: opacity .3s;
   background: radial-gradient(240px circle at var(--px, 50%) var(--py, 50%), color-mix(in srgb, var(--c) 20%, transparent), transparent 65%);
 }
-.ycard:hover button, .ycard button:focus-visible {
+.ycard:hover .card, .ycard .card:focus-visible {
   transform: rotate(calc(var(--rot) * -1)) scale(1.07);
   border-color: color-mix(in srgb, var(--c) 60%, transparent);
   box-shadow: 0 40px 80px -24px color-mix(in srgb, var(--c) 30%, #000), inset 0 1px 0 rgba(255, 255, 255, .14);
 }
-.ycard:hover button::before { transform: translateX(120%); }
-.ycard:hover button::after { opacity: 1; }
-.ycard button:active { transform: rotate(calc(var(--rot) * -1)) scale(1.03); }
+.ycard:hover .card::before { transform: translateX(120%); }
+.ycard:hover .card::after { opacity: 1; }
+.ycard .card:active { transform: rotate(calc(var(--rot) * -1)) scale(1.03); }
 .ycard .orb { position: absolute; top: 16px; right: 16px; color: var(--c); }
 .ycard .label { position: relative; display: block; font: 600 28px/1.05 var(--display); color: var(--ink); }
 .ycard .meta { position: relative; display: block; margin-top: 6px; font-size: 13px; color: var(--ink-2); }

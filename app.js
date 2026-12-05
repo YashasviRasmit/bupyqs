@@ -85,15 +85,14 @@ function buildHome() {
     el.style.cssText = `--c:${y.color};--x:${L.x};--y:${L.y};--rot:${L.rot};--depth:${L.depth};--dur:${L.dur};--fx:${L.fx};--fy:${L.fy};--delay:${-i * 1.7}s;--in:${i}`;
     el.innerHTML = `
       <div class="float">
-        <button type="button" aria-label="${y.label}, semesters ${a} and ${b}">
+        <a class="card" href="${semPath(a)}" data-nav aria-label="${y.label}, semesters ${a} and ${b}">
           <svg class="orb" aria-hidden="true"></svg>
           <span class="label">${y.label}</span>
           <span class="meta">${subs.length ? `${plural(subs.length, "subject")}, ${plural(countPapers(subs), "paper")}` : "Project year"}</span>
           <span class="sems"><span class="chip">Sem ${a}</span><span class="chip">Sem ${b}</span></span>
           <span class="num" aria-hidden="true">0${y.n}</span>
-        </button>
+        </a>
       </div>`;
-    el.querySelector("button").addEventListener("click", () => navigate(semPath(a)));
     wrap.appendChild(el);
     const o = orb(el.querySelector(".orb"), { size: 46, state: y.state, shape: y.shape, speed: 0.7 });
     o.pause();
@@ -194,7 +193,7 @@ function showYear(yn, sem) {
 
 /* ---------- cursor spotlight on cards ---------- */
 document.addEventListener("pointermove", (e) => {
-  const t = e.target.closest?.(".ycard button, .subj");
+  const t = e.target.closest?.(".ycard .card, .subj");
   if (!t) return;
   const r = t.getBoundingClientRect();
   t.style.setProperty("--px", `${e.clientX - r.left}px`);
@@ -286,6 +285,15 @@ document.addEventListener("click", (e) => {
   navigate(a.getAttribute("href"));
 });
 
+// Same titles tools/prerender.mjs writes, so the page keeps them after the app takes over.
+function setHead(title, path) {
+  document.title = title;
+  const url = "https://bupyqs.vercel.app" + path;
+  document.querySelector('link[rel="canonical"]')?.setAttribute("href", url);
+  document.querySelector('meta[property="og:url"]')?.setAttribute("content", url);
+  document.querySelector('meta[property="og:title"]')?.setAttribute("content", title);
+}
+
 let lastSem = null;
 function route() {
   // old #/year/... links keep working
@@ -298,7 +306,7 @@ function route() {
     $("#view").hidden = true;
     $("#home").hidden = false;
     window.scrollTo(0, 0);
-    document.title = "bupyqs | Previous year question papers";
+    setHead("Bennett University Previous Year Question Papers, B.Tech CSE | bupyqs", "/");
     return;
   }
   const yn = +m[1], sem = m[2] ? +m[2] : semsOf(yn)[0];
@@ -312,14 +320,17 @@ function route() {
   const subj = m[3] && DATA.find((c) => c.code === m[3] && c.sem === sem);
   const paper = subj && m[4] && subj.papers.find((p) => slug(p) === m[4]);
   if (paper) {
-    document.title = `${subj.name}, ${paper.title} ${paper.year} | bupyqs`;
+    setHead(`${subj.name} ${paper.title} ${paper.year} Question Paper (${subj.code}) | Bennett University | bupyqs`, paperHref(subj, paper));
     if (viewer.hidden || frame.dataset.file !== paper.file) openViewer(fileUrl(paper), `${subj.name}, ${paper.title} ${paper.year}`, paper.file);
     return;
   }
   const wasOpen = !viewer.hidden;
   closeViewer();
   const y = YEARS[yn - 1];
-  document.title = `${subj ? subj.name : `${y ? y.label : "Year"}, semester ${sem}`} | bupyqs`;
+  setHead(subj
+    ? `${subj.name} (${subj.newCode ? `${subj.code} / ${subj.newCode}` : subj.code}) Previous Year Question Papers | Bennett University | bupyqs`
+    : `Semester ${sem} Previous Year Papers (${y ? y.label : "Year"}), Bennett University B.Tech CSE | bupyqs`,
+    subj ? subjectHref(subj) : semPath(sem));
   if (wasOpen) return; // closing a paper: stay where the student was
   const el = subj && document.getElementById(subj.code);
   if (el) {
