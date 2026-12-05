@@ -105,7 +105,7 @@ function buildHome() {
   kawaii($(".maker .kawaii"));
   orb($(".maker-orb"), { size: 64, speed: 0.8 });
   $("#socials").innerHTML = SOCIALS.map((s, i) => `
-    <a class="social" href="${s.url}" target="_blank" rel="noopener" style="--i:${i}">
+    <a class="social" href="/go/${s.name.toLowerCase()}" target="_blank" rel="noopener" style="--i:${i}">
       <i class="ph-fill ${s.icon}" aria-hidden="true"></i>
       <span><b>${s.name}</b><small>@${esc(s.handle)}</small></span>
     </a>`).join("");
