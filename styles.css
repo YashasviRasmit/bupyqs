@@ -103,8 +103,8 @@ kbd { font: 600 11px/1 var(--body); padding: 5px 8px; border-radius: 999px; back
 .kawaii { font: 700 clamp(48px, 7.5vw, 96px)/1.02 var(--display); letter-spacing: -.015em; white-space: nowrap; pointer-events: auto; padding-bottom: .06em; }
 .kawaii.small { font-size: clamp(36px, 5vw, 60px); }
 .kawaii .ch {
-  display: inline-block; color: var(--c, var(--ink));
-  text-shadow: 0 .04em 0 color-mix(in srgb, var(--c, #fff) 35%, #000);
+  display: inline-block; color: var(--ink);
+  text-shadow: 0 .04em 0 rgba(0, 0, 0, .45);
   animation: pop .9s var(--spring) both, bob 3.2s ease-in-out infinite;
   animation-delay: calc(var(--i) * 40ms), calc(900ms + var(--i) * 110ms);
   transform-origin: 50% 100%;
@@ -170,7 +170,7 @@ kbd { font: 600 11px/1 var(--body); padding: 5px 8px; border-radius: 999px; back
 .ycard:hover button::after { opacity: 1; }
 .ycard button:active { transform: rotate(calc(var(--rot) * -1)) scale(1.03); }
 .ycard .orb { position: absolute; top: 16px; right: 16px; color: var(--c); }
-.ycard .label { position: relative; display: block; font: 600 28px/1.05 var(--display); color: var(--c); }
+.ycard .label { position: relative; display: block; font: 600 28px/1.05 var(--display); color: var(--ink); }
 .ycard .meta { position: relative; display: block; margin-top: 6px; font-size: 13px; color: var(--ink-2); }
 .ycard .sems { position: absolute; left: 22px; bottom: 18px; display: flex; gap: 6px; z-index: 1; }
 .chip { font-size: 11.5px; font-weight: 500; padding: 5px 10px; border-radius: 999px; background: rgba(11, 10, 15, .55); border: 1px solid var(--line); color: var(--ink-2); }
