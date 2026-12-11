@@ -19,7 +19,7 @@ const ctx = { window: {} };
 vm.runInNewContext(readFileSync(join(ROOT, "data.js"), "utf8"), ctx);
 const DATA = ctx.window.PYQ_DATA;
 const EXTRA = ctx.window.SYLLABUS_EXTRA || [];
-const template = readFileSync(join(ROOT, "index.html"), "utf8");
+let template = readFileSync(join(ROOT, "index.html"), "utf8");
 
 // same helpers as app.js
 const ordinal = (n) => n + ({ 1: "st", 2: "nd", 3: "rd" }[n] || "th");
@@ -152,6 +152,7 @@ const home = template
   .replace(/<!-- seo:[\s\S]*?<!-- \/seo -->/, head({ ...homeMeta, path: "/" }))
   .replace(/<div class="track" id="marquee">[\s\S]*?<\/div><\/div>/, `<div class="track" id="marquee">${chips}</div></div>`);
 writeFileSync(join(ROOT, "index.html"), home);
+template = home; // inner pages and 404.html reuse the fresh subject strip, not the one from the last run
 urls.push("/");
 
 // 404: Vercel serves this for unknown addresses with a real 404 status; the app shows the home page

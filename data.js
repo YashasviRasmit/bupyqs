@@ -217,7 +217,7 @@ window.PYQ_DATA = [
  },
  {
   "code": "CSET201",
-  "name": "Information Management System",
+  "name": "DBMS: Database Management System",
   "sems": [
    3
   ],
