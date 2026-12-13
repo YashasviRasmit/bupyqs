@@ -222,6 +222,11 @@ window.PYQ_DATA = [
    3
   ],
   "papers": [
+    {
+    "title": "End Semester",
+    "year": "2025",
+    "file": "papers/13-6.pdf"
+   },
    {
     "title": "Mid Semester",
     "year": "2025",
