@@ -5,13 +5,6 @@ import { homeTitle, semTitle, subjectTitle, paperTitle } from "./seo.js?v=1";
 const DATA = window.PYQ_DATA;
 const EXTRA = window.SYLLABUS_EXTRA || [];
 
-// Profile links shown at the end of the home page
-const SOCIALS = [
-  { name: "GitHub", handle: "YashasviRasmit", url: "https://github.com/YashasviRasmit", icon: "ph-github-logo" },
-  { name: "LinkedIn", handle: "yashasvi-rasmit", url: "https://www.linkedin.com/in/yashasvi-rasmit-5683b629a", icon: "ph-linkedin-logo" },
-  { name: "Instagram", handle: "yashu.rasmit", url: "https://www.instagram.com/yashu.rasmit/", icon: "ph-instagram-logo" },
-];
-
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
@@ -104,15 +97,10 @@ function buildHome() {
   // Made-for section
   kawaii($(".maker .kawaii"));
   orb($(".maker-orb"), { size: 64, speed: 0.8 });
-  $("#socials").innerHTML = SOCIALS.map((s, i) => `
-    <a class="social" href="/go/${s.name.toLowerCase()}" target="_blank" rel="noopener" style="--i:${i}">
-      <i class="ph-fill ${s.icon}" aria-hidden="true"></i>
-      <span><b>${s.name}</b><small>@${esc(s.handle)}</small></span>
-    </a>`).join("");
   const io = new IntersectionObserver((ents) => ents.forEach((e) => {
     if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
   }), { threshold: 0.25 });
-  $$(".social, .maker .made-for").forEach((el) => io.observe(el));
+  $$(".maker .made-for").forEach((el) => io.observe(el));
 
   // One marquee of every subject (doubled so the loop is seamless)
   const chips = DATA.map((c) => `<a href="${subjectHref(c)}" data-nav style="--c:${YEARS[yearOfSem(c.sem) - 1].color}"><b>${c.code}</b>${esc(c.name)}</a>`).join("");
