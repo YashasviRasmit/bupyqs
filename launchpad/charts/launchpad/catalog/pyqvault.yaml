@@ -1,0 +1,26 @@
+# Service catalog entry, in the same format Backstage uses (backstage.io/v1alpha1 Component).
+# Launchpad reads every file in this folder. Add a file here to put a service in the portal.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: pyqvault
+  title: PYQ Vault
+  description: Bennett University B.Tech CSE previous-year question papers, sorted by year, semester and subject.
+  annotations:
+    github.com/project-slug: YashasviRasmit/bupyqs
+    launchpad.dev/image: ghcr.io/yashasvirasmit/pyqvault
+    launchpad.dev/chart-path: launchpad/charts/preview-app
+    launchpad.dev/default-revision: main
+    launchpad.dev/port: "8080"
+    launchpad.dev/health-path: /healthz
+  tags: [website, nginx, static]
+  links:
+    - url: https://bupyqs.vercel.app
+      title: Production site
+    - url: https://github.com/YashasviRasmit/bupyqs
+      title: Source code
+spec:
+  type: website
+  lifecycle: production
+  owner: yashu
+  system: pyqvault

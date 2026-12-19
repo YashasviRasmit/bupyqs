@@ -1,0 +1,21 @@
+# Backstage-style catalog entry. Copy this file into Launchpad's catalog folder
+# (launchpad/charts/launchpad/catalog/) to give [[ .Name ]] preview environments.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: [[ .Name ]]
+  title: [[ .Title | yaml ]]
+  description: [[ .Description | yaml ]]
+  annotations:
+    github.com/project-slug: [[ .RepoOwner ]]/[[ .Name ]]
+    launchpad.dev/image: ghcr.io/[[ .ImageOwner ]]/[[ .Name ]]
+    # One shared Helm chart, kept by the platform team, deploys every service.
+    launchpad.dev/chart-repo: [[ .PlatformRepoURL ]]
+    launchpad.dev/chart-path: [[ .PlatformChartPath ]]
+    launchpad.dev/port: "8080"
+    launchpad.dev/health-path: /healthz
+  tags: [website, nginx]
+spec:
+  type: website
+  lifecycle: experimental
+  owner: [[ .Owner | yaml ]]

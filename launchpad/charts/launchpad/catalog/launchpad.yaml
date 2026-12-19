@@ -1,0 +1,19 @@
+# Launchpad lists itself, so the catalog shows the platform too. It has no image annotation
+# for previews: the portal is deployed by Terraform, not previewed.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: launchpad
+  title: Launchpad
+  description: The internal developer platform itself. Self-service preview environments on Kubernetes with GitOps.
+  annotations:
+    github.com/project-slug: YashasviRasmit/bupyqs
+  tags: [platform, go, react, argocd]
+  links:
+    - url: https://github.com/YashasviRasmit/bupyqs/tree/main/launchpad
+      title: Source code
+spec:
+  type: service
+  lifecycle: experimental
+  owner: yashu
+  system: launchpad
