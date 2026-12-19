@@ -21,9 +21,14 @@ resource "kubernetes_namespace_v1" "platform" {
   }
 }
 
+locals {
+  # Whether a token was given is not secret, and Terraform refuses sensitive values in for_each.
+  github_token_set = nonsensitive(var.github_token != "")
+}
+
 # The same token serves Argo CD's pull request generator (argocd namespace) and the portal.
 resource "kubernetes_secret_v1" "github_token" {
-  for_each = var.github_token == "" ? toset([]) : toset(["argocd", "launchpad"])
+  for_each = local.github_token_set ? toset(["argocd", "launchpad"]) : toset([])
 
   metadata {
     name      = "github-token"

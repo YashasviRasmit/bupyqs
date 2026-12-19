@@ -116,7 +116,7 @@ resource "helm_release" "launchpad" {
       name             = var.repo_name
       revisionOverride = var.git_revision
     }
-    portal     = { githubTokenSecret = var.github_token == "" ? "" : "github-token" }
+    portal     = { githubTokenSecret = local.github_token_set ? "github-token" : "" }
     monitoring = { enabled = var.monitoring_enabled }
     toolRoutes = {
       grafana    = { enabled = var.monitoring_enabled }
