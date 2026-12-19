@@ -18,10 +18,13 @@ RUN printf '{"service":"pyqvault","commit":"%s"}\n' "$GIT_SHA" > version.json
 # The papers are big and need no processing, so they skip the build stage.
 
 # Stage 2: serve the static files with an unprivileged nginx (runs as user 101, port 8080).
-FROM nginxinc/nginx-unprivileged:1.30-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 LABEL org.opencontainers.image.title="pyqvault" \
       org.opencontainers.image.description="Bennett University previous-year question papers" \
       org.opencontainers.image.source="https://github.com/YashasviRasmit/bupyqs"
+# Base images lag behind Alpine's security fixes; pull them in at build time.
+USER root
+RUN apk upgrade --no-cache
 COPY launchpad/apps/pyqvault/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /site /usr/share/nginx/html
 COPY papers /usr/share/nginx/html/papers
