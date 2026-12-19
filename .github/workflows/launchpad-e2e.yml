@@ -1,0 +1,96 @@
+# End-to-end test on a real Kubernetes cluster (kind) inside the GitHub runner.
+# Terraform builds the whole platform exactly as on a laptop, then the smoke test asks
+# the portal for a preview and fetches the site through Envoy Gateway.
+name: launchpad-e2e
+
+on:
+  pull_request:
+    paths:
+      - "launchpad/**"
+      - ".github/workflows/launchpad-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    # Argo CD clones the pull request's branch from GitHub, so forks are skipped.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: launchpad
+    env:
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install kind (Terraform creates the cluster)
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          install_only: true
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - name: Build images
+        run: make images TAG=main
+
+      - name: Terraform apply (kind, Envoy Gateway, Argo CD, monitoring, Launchpad)
+        working-directory: launchpad/terraform
+        env:
+          TF_VAR_git_revision: ${{ env.BRANCH }}
+          TF_VAR_github_token: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          terraform init -input=false
+          terraform apply -input=false -auto-approve
+
+      - name: Platform is running
+        run: |
+          kubectl get nodes -o wide
+          kubectl -n launchpad rollout status deployment/launchpad --timeout=180s
+          kubectl get gateway -A
+          kubectl get pods -A
+
+      - name: Smoke test (create a preview, fetch it through the gateway)
+        run: scripts/smoke-test.sh
+
+      - name: Tool routes answer
+        run: |
+          for host in argocd grafana prometheus; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "http://$host.localtest.me/")"
+            echo "$host -> $code"
+            [[ "$code" =~ ^(200|302|307)$ ]]
+          done
+
+      - name: Prometheus scrapes the portal
+        run: |
+          for i in $(seq 1 30); do
+            up="$(curl -fsS 'http://prometheus.localtest.me/api/v1/query' --data-urlencode 'query=up{namespace="launchpad"}' \
+              | python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(sum(float(x["value"][1]) for x in r))')"
+            echo "targets up: $up"
+            [[ "$up" != "0" && "$up" != "0.0" ]] && exit 0
+            sleep 10
+          done
+          exit 1
+
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          mkdir -p /tmp/diag
+          kubectl get all,applications,httproutes,gateways -A -o wide > /tmp/diag/resources.txt 2>&1 || true
+          kubectl get events -A --sort-by=.lastTimestamp > /tmp/diag/events.txt 2>&1 || true
+          kubectl -n argocd get applications -o yaml > /tmp/diag/applications.yaml 2>&1 || true
+          kubectl -n launchpad logs deployment/launchpad --tail=500 > /tmp/diag/launchpad.log 2>&1 || true
+          kubectl -n envoy-gateway-system logs deployment/envoy-gateway --tail=300 > /tmp/diag/envoy-gateway.log 2>&1 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-diagnostics
+          path: /tmp/diag
