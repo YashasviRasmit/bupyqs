@@ -3,8 +3,9 @@
 .vercel
 .env*
 
-# Launchpad (the DevOps platform) lives in this repo but is not part of the website.
-# Keep it out of the Vercel upload so none of it is served at bupyqs.vercel.app.
-launchpad
+# Not part of the website: keep these out of the Vercel upload so none of it is served.
 .github
+container
+catalog-info.yaml
 README.md
+tools/check-data.mjs

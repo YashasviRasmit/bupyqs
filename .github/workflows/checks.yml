@@ -1,0 +1,22 @@
+# Checks the paper index on every pull request: every paper listed in data.js must exist
+# and be a real PDF. Unlinked or duplicate files show up as warnings.
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  papers:
+    name: Paper index (files exist, real PDFs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node tools/check-data.mjs

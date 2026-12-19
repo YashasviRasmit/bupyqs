@@ -1,4 +1,4 @@
-# Weekly dependency updates, grouped so they arrive as a few pull requests, not dozens.
+# Weekly updates for the GitHub Actions and the container base images.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -6,19 +6,6 @@ updates:
     schedule: { interval: weekly }
     groups:
       actions: { patterns: ["*"] }
-  - package-ecosystem: gomod
-    directory: /launchpad/api
-    schedule: { interval: weekly }
-    groups:
-      go: { patterns: ["*"] }
-  - package-ecosystem: npm
-    directory: /launchpad/web
-    schedule: { interval: weekly }
-    groups:
-      web: { patterns: ["*"] }
   - package-ecosystem: docker
-    directories: [/launchpad, /launchpad/apps/pyqvault]
-    schedule: { interval: weekly }
-  - package-ecosystem: terraform
-    directory: /launchpad/terraform
+    directory: /container
     schedule: { interval: weekly }
