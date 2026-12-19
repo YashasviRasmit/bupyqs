@@ -2,3 +2,10 @@
 .git
 .vercel
 .env*
+
+# Not part of the website: keep these out of the Vercel upload so none of it is served.
+.github
+container
+catalog-info.yaml
+README.md
+tools/check-data.mjs
