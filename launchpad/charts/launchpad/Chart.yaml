@@ -1,0 +1,7 @@
+apiVersion: v2
+name: launchpad
+description: Launchpad, a self-service preview-environment platform, plus the shared Gateway, Argo CD project, pull request ApplicationSet and monitoring it needs.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords: [internal-developer-platform, preview-environments, gitops, argocd, gateway-api]

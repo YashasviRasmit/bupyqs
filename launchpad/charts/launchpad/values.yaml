@@ -1,0 +1,75 @@
+# Launchpad chart values. Terraform (launchpad/terraform) sets the ones marked "set by Terraform".
+
+image:
+  repository: ghcr.io/yashasvirasmit/launchpad
+  tag: main
+  pullPolicy: IfNotPresent   # `make images` loads a local build into kind with this tag
+
+replicas: 1
+
+# Hostnames live under this domain. *.localtest.me always points to 127.0.0.1, so nothing
+# needs to be added to the hosts file on your laptop.
+baseDomain: localtest.me
+publicPort: 80
+
+# Where Argo CD lives and the project previews belong to.
+argocd:
+  namespace: argocd
+  project: previews
+
+# Git repository Argo CD deploys previews from.
+repo:
+  owner: YashasviRasmit
+  name: bupyqs
+  # Set by Terraform before the platform is merged to main, to test a branch.
+  revisionOverride: ""
+
+portal:
+  defaultTtlHours: 4
+  maxTtlHours: 72
+  maxPreviews: 10
+  # Name of a Secret with key "token" holding a GitHub token. Optional: public repositories
+  # work without one, at 60 GitHub API requests an hour.
+  githubTokenSecret: ""
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+
+# The janitor deletes manual previews whose time to live ran out.
+janitor:
+  schedule: "*/5 * * * *"
+
+# The shared Gateway API entry point for the portal, the tools and every preview.
+gateway:
+  name: launchpad
+  className: launchpad
+  envoyNamespace: envoy-gateway-system
+  # kind maps this node port to port 80 on your laptop (see launchpad/deploy/kind-config.yaml or terraform/cluster.tf).
+  nodePort: 30080
+
+# Routes to the platform's own tools: <host>.<baseDomain> -> service:port in namespace.
+toolRoutes:
+  argocd: { enabled: true, host: argocd, namespace: argocd, service: argocd-server, port: 80 }
+  grafana: { enabled: true, host: grafana, namespace: monitoring, service: grafana, port: 80 }
+  prometheus: { enabled: true, host: prometheus, namespace: monitoring, service: monitoring-prometheus, port: 9090 }
+
+# Pull request previews: Argo CD's pull request generator makes one preview for every open
+# pull request with this label, and removes it when the pull request closes or loses the label.
+prPreviews:
+  enabled: true
+  label: preview
+  requeueAfterSeconds: 120
+  services:
+    - name: pyqvault
+      image: ghcr.io/yashasvirasmit/pyqvault
+      chartPath: launchpad/charts/preview-app
+      port: 8080
+      healthPath: /healthz
+
+monitoring:
+  # ServiceMonitor, alert rules and the Grafana dashboard need the Prometheus Operator CRDs.
+  enabled: true

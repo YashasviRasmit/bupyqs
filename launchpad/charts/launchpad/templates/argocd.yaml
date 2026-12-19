@@ -1,0 +1,114 @@
+# The Argo CD project every preview belongs to. It is a guard rail: previews may only come
+# from this repository, only land in preview-* namespaces, and may create no cluster-wide
+# resource except their own Namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: {{ .Values.argocd.project }}
+  namespace: {{ .Values.argocd.namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+spec:
+  description: Preview environments managed by Launchpad
+  sourceRepos:
+    - {{ include "launchpad.repoURL" . | quote }}
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "preview-*"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - { group: "", kind: Service }
+    - { group: "", kind: ConfigMap }
+    - { group: "", kind: ResourceQuota }
+    - { group: "", kind: LimitRange }
+    - { group: apps, kind: Deployment }
+    - { group: networking.k8s.io, kind: NetworkPolicy }
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute }
+    - { group: monitoring.coreos.com, kind: ServiceMonitor }
+{{- if .Values.prPreviews.enabled }}
+{{- range $svc := .Values.prPreviews.services }}
+---
+# One preview per open pull request labelled "{{ $.Values.prPreviews.label }}". Argo CD checks GitHub every
+# {{ $.Values.prPreviews.requeueAfterSeconds }} seconds; when the pull request closes or loses the label, the
+# Application and everything it deployed are deleted.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: {{ $svc.name }}-pr-previews
+  namespace: {{ $.Values.argocd.namespace }}
+  labels:
+    {{- include "launchpad.labels" $ | nindent 4 }}
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - pullRequest:
+        github:
+          owner: {{ $.Values.repo.owner }}
+          repo: {{ $.Values.repo.name }}
+          labels:
+            - {{ $.Values.prPreviews.label }}
+          {{- if $.Values.portal.githubTokenSecret }}
+          tokenRef:
+            secretName: {{ $.Values.portal.githubTokenSecret }}
+            key: token
+          {{- end }}
+        requeueAfterSeconds: {{ $.Values.prPreviews.requeueAfterSeconds }}
+  template:
+    metadata:
+      name: '{{ $svc.name }}-pr-{{ "{{ .number }}" }}'
+      labels:
+        app.kubernetes.io/managed-by: launchpad
+        launchpad.dev/preview: "true"
+        launchpad.dev/service: {{ $svc.name }}
+        launchpad.dev/kind: pr
+      annotations:
+        launchpad.dev/pr: '{{ "{{ .number }}" }}'
+        launchpad.dev/ref: 'pr-{{ "{{ .number }}" }}'
+        launchpad.dev/owner: '{{ "{{ .author }}" }}'
+        launchpad.dev/image-tag: 'sha-{{ "{{ .head_short_sha_7 }}" }}'
+        launchpad.dev/url: '{{ include "launchpad.toolURL" (dict "root" $ "host" (printf "%s-pr-{{ .number }}" $svc.name)) }}'
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: {{ $.Values.argocd.project }}
+      source:
+        repoURL: {{ include "launchpad.repoURL" $ | quote }}
+        # The chart comes from the pull request's own commit, so chart changes get previewed too.
+        targetRevision: '{{ "{{ .head_sha }}" }}'
+        path: {{ $svc.chartPath }}
+        helm:
+          releaseName: {{ $svc.name }}
+          valuesObject:
+            image:
+              repository: {{ $svc.image }}
+              # CI pushes sha-<7 characters> for every commit, so each push rolls out.
+              tag: 'sha-{{ "{{ .head_short_sha_7 }}" }}'
+            port: {{ $svc.port }}
+            healthPath: {{ $svc.healthPath }}
+            host: '{{ $svc.name }}-pr-{{ "{{ .number }}" }}.{{ $.Values.baseDomain }}'
+            gateway:
+              name: {{ $.Values.gateway.name }}
+              namespace: {{ $.Release.Namespace }}
+            preview:
+              name: '{{ $svc.name }}-pr-{{ "{{ .number }}" }}'
+              kind: pr
+              ref: 'pr-{{ "{{ .number }}" }}'
+              owner: '{{ "{{ .author }}" }}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'preview-{{ $svc.name }}-pr-{{ "{{ .number }}" }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 3m
+{{- end }}
+{{- end }}

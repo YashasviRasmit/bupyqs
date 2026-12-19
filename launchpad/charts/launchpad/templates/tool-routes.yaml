@@ -1,0 +1,23 @@
+{{- range $key, $r := .Values.toolRoutes }}
+{{- if $r.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $key }}
+  namespace: {{ $r.namespace }}
+  labels:
+    {{- include "launchpad.labels" $ | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ $.Values.gateway.name }}
+      namespace: {{ $.Release.Namespace }}
+      sectionName: http
+  hostnames:
+    - {{ printf "%s.%s" $r.host $.Values.baseDomain | quote }}
+  rules:
+    - backendRefs:
+        - name: {{ $r.service }}
+          port: {{ $r.port }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,16 @@
+# Trivy settings for scanning Launchpad's Dockerfiles, Helm charts and Terraform
+# for misconfigurations (`trivy config .` from this folder, and in CI).
+severity:
+  - HIGH
+  - CRITICAL
+exit-code: 1
+scan:
+  skip-dirs:
+    - web/node_modules
+    - api
+  skip-files:
+    - apps/pyqvault/Dockerfile.dockerignore
+misconfiguration:
+  helm:
+    set:
+      - host=scan.localtest.me   # the preview chart refuses to render without a hostname

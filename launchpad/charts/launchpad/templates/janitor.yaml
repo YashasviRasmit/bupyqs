@@ -1,0 +1,63 @@
+# Every few minutes, delete manual previews whose time to live has run out.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: launchpad-janitor
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+    app.kubernetes.io/component: janitor
+spec:
+  schedule: {{ .Values.janitor.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 240
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            {{- include "launchpad.labels" . | nindent 12 }}
+            app.kubernetes.io/component: janitor
+        spec:
+          serviceAccountName: launchpad
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: janitor
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args: ["janitor"]
+              envFrom:
+                - configMapRef:
+                    name: launchpad-config
+              env:
+                - name: LAUNCHPAD_GITHUB_ENABLED
+                  value: "false"
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 200m
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: catalog
+                  mountPath: /etc/launchpad/catalog
+                  readOnly: true
+          volumes:
+            - name: catalog
+              configMap:
+                name: launchpad-catalog

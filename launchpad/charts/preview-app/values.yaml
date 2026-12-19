@@ -1,0 +1,68 @@
+# Values for one preview environment. Launchpad (or the Argo CD ApplicationSet for pull
+# requests) sets image, host, gateway and preview; the rest are platform defaults.
+
+image:
+  repository: ghcr.io/yashasvirasmit/pyqvault
+  tag: main
+  # IfNotPresent lets kind use images loaded with `kind load`. Tags from CI (sha-xxxxxxx)
+  # never change, so there is nothing to re-pull for them.
+  pullPolicy: IfNotPresent
+
+replicas: 1
+port: 8080            # the port the container listens on
+healthPath: /healthz  # liveness and readiness probes
+
+# Hostname the HTTPRoute serves, for example pyqvault-pr-12.localtest.me. Required.
+host: ""
+
+# The shared Gateway (Gateway API) that routes outside traffic to previews.
+gateway:
+  name: launchpad
+  namespace: launchpad
+  sectionName: http
+
+# Who and what this preview is, copied into labels for kubectl and Grafana.
+preview:
+  name: ""
+  kind: manual   # manual or pr
+  ref: main
+  owner: anonymous
+
+podAnnotations: {}
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 32Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
+
+# The chart creates the namespace, so deleting the Argo CD Application deletes everything,
+# namespace included. Restricted is the strictest Pod Security Standard.
+namespace:
+  create: true
+  podSecurity: restricted
+
+# Caps what one preview can use, so a broken preview cannot starve the cluster.
+quota:
+  enabled: true
+  cpu: "1"
+  memory: 512Mi
+  pods: "10"
+
+# Only the gateway's Envoy proxies and Prometheus may connect to the preview's pods.
+networkPolicy:
+  enabled: true
+  allowFromNamespaces:
+    - envoy-gateway-system
+    - monitoring
+
+# nginx exporter sidecar: turns nginx's stub_status page into Prometheus metrics.
+metrics:
+  enabled: true
+  image:
+    repository: docker.io/nginx/nginx-prometheus-exporter
+    tag: "1.5.4"
+  port: 9113
+  statusPath: /stub_status

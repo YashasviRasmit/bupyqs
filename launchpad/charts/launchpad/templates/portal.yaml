@@ -1,0 +1,177 @@
+# The Launchpad portal: Go API plus the React UI, one container.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: launchpad
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: launchpad-catalog
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+data:
+{{- range $path, $_ := .Files.Glob "catalog/*.yaml" }}
+  {{ base $path }}: |-
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: launchpad-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+data:
+  LAUNCHPAD_MODE: kubernetes
+  LAUNCHPAD_CATALOG_DIR: /etc/launchpad/catalog
+  LAUNCHPAD_ARGOCD_NAMESPACE: {{ .Values.argocd.namespace | quote }}
+  LAUNCHPAD_ARGOCD_PROJECT: {{ .Values.argocd.project | quote }}
+  LAUNCHPAD_GATEWAY_NAME: {{ .Values.gateway.name | quote }}
+  LAUNCHPAD_GATEWAY_NAMESPACE: {{ .Release.Namespace | quote }}
+  LAUNCHPAD_BASE_DOMAIN: {{ .Values.baseDomain | quote }}
+  LAUNCHPAD_PUBLIC_PORT: {{ .Values.publicPort | quote }}
+  LAUNCHPAD_DEFAULT_TTL_HOURS: {{ .Values.portal.defaultTtlHours | quote }}
+  LAUNCHPAD_MAX_TTL_HOURS: {{ .Values.portal.maxTtlHours | quote }}
+  LAUNCHPAD_MAX_PREVIEWS: {{ .Values.portal.maxPreviews | quote }}
+  LAUNCHPAD_REVISION_OVERRIDE: {{ .Values.repo.revisionOverride | quote }}
+  LAUNCHPAD_PLATFORM_REPO_URL: {{ include "launchpad.repoURL" . | quote }}
+  LAUNCHPAD_LINK_ARGOCD: {{ include "launchpad.toolURL" (dict "root" . "host" .Values.toolRoutes.argocd.host) | quote }}
+  LAUNCHPAD_LINK_GRAFANA: {{ include "launchpad.toolURL" (dict "root" . "host" .Values.toolRoutes.grafana.host) | quote }}
+  LAUNCHPAD_LINK_PROMETHEUS: {{ include "launchpad.toolURL" (dict "root" . "host" .Values.toolRoutes.prometheus.host) | quote }}
+  LAUNCHPAD_LINK_REPO: {{ printf "https://github.com/%s/%s" .Values.repo.owner .Values.repo.name | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: launchpad
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+    app.kubernetes.io/component: portal
+spec:
+  replicas: {{ .Values.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "launchpad.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "launchpad.labels" . | nindent 8 }}
+        app.kubernetes.io/component: portal
+      annotations:
+        # Restart the pod when the catalog or settings change.
+        checksum/config: {{ printf "%s%s" (.Files.Glob "catalog/*.yaml" | toString) (toJson .Values) | sha256sum }}
+    spec:
+      serviceAccountName: launchpad
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: launchpad
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["serve"]
+          envFrom:
+            - configMapRef:
+                name: launchpad-config
+          {{- if .Values.portal.githubTokenSecret }}
+          env:
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.portal.githubTokenSecret }}
+                  key: token
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.portal.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: catalog
+              mountPath: /etc/launchpad/catalog
+              readOnly: true
+      volumes:
+        - name: catalog
+          configMap:
+            name: launchpad-catalog
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: launchpad
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+    app.kubernetes.io/component: portal
+spec:
+  selector:
+    {{- include "launchpad.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: launchpad
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gateway.name }}
+      sectionName: http
+  hostnames:
+    - {{ printf "launchpad.%s" .Values.baseDomain | quote }}
+  rules:
+    - backendRefs:
+        - name: launchpad
+          port: 80
+---
+# Only the gateway and Prometheus may reach the portal.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: launchpad
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "launchpad.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.gateway.envoyNamespace }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring

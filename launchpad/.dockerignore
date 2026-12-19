@@ -1,0 +1,13 @@
+# Only what the Launchpad image needs.
+**/node_modules
+web/dist
+api/internal/webui/dist/*
+!api/internal/webui/dist/.gitkeep
+api/launchpad
+terraform
+tests
+docs
+deploy
+apps
+scripts
+**/.terraform

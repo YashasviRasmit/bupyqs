@@ -1,0 +1,19 @@
+# Gateway API route: send requests for this preview's hostname to its Service.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "preview-app.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "preview-app.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gateway.name }}
+      namespace: {{ .Values.gateway.namespace }}
+      sectionName: {{ .Values.gateway.sectionName }}
+  hostnames:
+    - {{ .Values.host | quote }}
+  rules:
+    - backendRefs:
+        - name: {{ include "preview-app.name" . }}
+          port: 80

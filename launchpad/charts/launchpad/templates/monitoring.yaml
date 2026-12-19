@@ -1,0 +1,97 @@
+{{- if .Values.monitoring.enabled }}
+# Prometheus scrapes the portal's /metrics every 30 seconds.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: launchpad
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "launchpad.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+---
+# Alert rules. Each one says what is wrong and what to check first.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: launchpad
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: launchpad.slo
+      rules:
+        # Recording rules: precompute the numbers the alerts and the dashboard use.
+        - record: launchpad:http_requests:rate5m
+          expr: sum(rate(launchpad_http_requests_total{route!~"GET /(healthz|readyz|metrics)"}[5m]))
+        - record: launchpad:http_errors:ratio_rate5m
+          expr: |
+            sum(rate(launchpad_http_requests_total{code=~"5.."}[5m]))
+              / clamp_min(sum(rate(launchpad_http_requests_total[5m])), 1e-9)
+        - record: launchpad:http_latency:p95_5m
+          expr: histogram_quantile(0.95, sum by (le) (rate(launchpad_http_request_duration_seconds_bucket{route!~"GET /(healthz|readyz|metrics)"}[5m])))
+    - name: launchpad.alerts
+      rules:
+        - alert: LaunchpadDown
+          expr: absent(up{job="launchpad"} == 1)
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: The Launchpad portal is down
+            description: Prometheus has not scraped Launchpad for 5 minutes. Check `kubectl -n {{ .Release.Namespace }} get pods` and the pod logs.
+        - alert: LaunchpadCannotReadPreviews
+          expr: launchpad_preview_store_up == 0
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: Launchpad cannot read previews from Argo CD
+            description: Usually Argo CD is down or the portal lost its RBAC. Check `kubectl -n {{ .Values.argocd.namespace }} get pods`.
+        - alert: LaunchpadHighErrorRate
+          expr: launchpad:http_errors:ratio_rate5m > 0.05 and launchpad:http_requests:rate5m > 0.05
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: More than 5% of Launchpad API requests fail
+            description: 'Error ratio is {{ "{{ $value | humanizePercentage }}" }}. Search the logs for level=ERROR and the request_id.'
+        - alert: LaunchpadSlowAPI
+          expr: launchpad:http_latency:p95_5m > 1
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: Launchpad API p95 latency is above 1 second
+            description: Slow calls usually come from the Kubernetes API or GitHub. Check the latency panel in the Launchpad dashboard.
+        - alert: PreviewDegraded
+          expr: sum by (service) (launchpad_previews{health="Degraded"}) > 0
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: 'A {{ "{{ $labels.service }}" }} preview has been failing for 15 minutes'
+            description: Open the Launchpad portal to see which one and why. Often CI has not pushed the image yet.
+        - alert: PreviewJanitorBehind
+          expr: launchpad_previews_expired > 0
+          for: 20m
+          labels: { severity: warning }
+          annotations:
+            summary: Expired previews are not being deleted
+            description: The janitor CronJob runs every 5 minutes. Check `kubectl -n {{ .Release.Namespace }} get jobs` for failed runs.
+---
+# Grafana loads every ConfigMap labelled grafana_dashboard=1 as a dashboard.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: launchpad-dashboard
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  launchpad.json: |-
+{{ .Files.Get "dashboards/launchpad.json" | indent 4 }}
+{{- end }}

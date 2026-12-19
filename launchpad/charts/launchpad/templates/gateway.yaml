@@ -1,0 +1,60 @@
+# Gateway API setup, served by Envoy Gateway.
+#   GatewayClass  which controller runs gateways of this class (Envoy Gateway)
+#   EnvoyProxy    how Envoy is exposed: a NodePort that kind maps to port 80 on the laptop
+#   Gateway       one HTTP listener shared by the portal, the tools and every preview
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: launchpad-kind
+  namespace: {{ .Values.gateway.envoyNamespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: NodePort
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              ports:
+                - port: 80
+                  nodePort: {{ .Values.gateway.nodePort }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: {{ .Values.gateway.className }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: launchpad-kind
+    namespace: {{ .Values.gateway.envoyNamespace }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ .Values.gateway.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+spec:
+  gatewayClassName: {{ .Values.gateway.className }}
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        # Only namespaces labelled for it may attach routes: the platform's own namespaces
+        # and preview namespaces (the preview-app chart adds the label).
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              launchpad.dev/gateway-access: "true"

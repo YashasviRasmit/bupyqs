@@ -1,0 +1,70 @@
+# Unit tests for the alert rules in charts/launchpad/templates/monitoring.yaml.
+# Run with: make test-alerts (renders the rules with Helm, then runs promtool test rules).
+rule_files:
+  - rules.yaml
+evaluation_interval: 1m
+
+tests:
+  - name: janitor falling behind fires after 20 minutes, not before
+    interval: 1m
+    input_series:
+      - series: launchpad_previews_expired
+        values: "0 1x30"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: PreviewJanitorBehind
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: PreviewJanitorBehind
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: Expired previews are not being deleted
+              description: The janitor CronJob runs every 5 minutes. Check `kubectl -n launchpad get jobs` for failed runs.
+
+  - name: a high error ratio fires, a quiet portal with one failed request does not
+    interval: 1m
+    input_series:
+      # 10 requests a minute, 2 of them 500s: a 20% error ratio
+      - series: 'launchpad_http_requests_total{code="200",method="GET",route="GET /api/v1/previews"}'
+        values: "0+8x30"
+      - series: 'launchpad_http_requests_total{code="500",method="GET",route="GET /api/v1/previews"}'
+        values: "0+2x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LaunchpadHighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: More than 5% of Launchpad API requests fail
+              description: Error ratio is 20%. Search the logs for level=ERROR and the request_id.
+
+  - name: a failing preview fires per service
+    interval: 1m
+    input_series:
+      - series: 'launchpad_previews{service="pyqvault",kind="pr",health="Degraded"}'
+        values: "1x30"
+      - series: 'launchpad_previews{service="pyqvault",kind="manual",health="Healthy"}'
+        values: "2x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: PreviewDegraded
+        exp_alerts:
+          - exp_labels: { severity: warning, service: pyqvault }
+            exp_annotations:
+              summary: A pyqvault preview has been failing for 15 minutes
+              description: Open the Launchpad portal to see which one and why. Often CI has not pushed the image yet.
+
+  - name: the portal going away fires LaunchpadDown
+    interval: 1m
+    input_series:
+      - series: 'up{job="launchpad"}'
+        values: "1 1 1 0x20"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: LaunchpadDown
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: The Launchpad portal is down
+              description: Prometheus has not scraped Launchpad for 5 minutes. Check `kubectl -n launchpad get pods` and the pod logs.

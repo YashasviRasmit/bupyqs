@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars and change what you need. terraform.tfvars is git-ignored.
+
+# Something already on port 80 (IIS, Skype, another web server)? Use 8080 and open
+# http://launchpad.localtest.me:8080 instead.
+# http_port = 8080
+
+# Before the platform is merged to main, point previews at your branch:
+# git_revision = "claude/project-thread-yg6u93"
+
+# Optional, for a higher GitHub API limit:
+# github_token = "ghp_..."

@@ -1,0 +1,29 @@
+# Least privilege: the portal may manage Argo CD Applications in the Argo CD namespace and
+# nothing else. It never touches Deployments or namespaces itself; Argo CD does that.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: launchpad-previews
+  namespace: {{ .Values.argocd.namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: launchpad-previews
+  namespace: {{ .Values.argocd.namespace }}
+  labels:
+    {{- include "launchpad.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: launchpad-previews
+subjects:
+  - kind: ServiceAccount
+    name: launchpad
+    namespace: {{ .Release.Namespace }}
