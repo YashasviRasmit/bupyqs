@@ -1,0 +1,12 @@
+# Only the website files go into the build context (BuildKit reads this file because
+# it sits next to the Dockerfile and is named after it).
+.git
+.github
+.vercel
+.claude
+launchpad/*
+!launchpad/apps/pyqvault/nginx.conf
+node_modules
+year
+sitemap.xml
+404.html
