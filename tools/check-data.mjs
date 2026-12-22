@@ -1,6 +1,7 @@
 // Checks PYQ Vault's paper index (data.js) against the files in papers/.
-// Fails on: a listed paper that is missing, or a file that is not a PDF.
-// Warns on: PDFs nobody links to, and byte-identical duplicates.
+// Fails on: a listed paper that is missing, a file that is not a PDF, and byte-identical
+// duplicates (two subjects showing the same paper is almost always a wrong upload).
+// Warns on: PDFs nobody links to.
 // Run from anywhere: node tools/check-data.mjs
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
@@ -44,7 +45,7 @@ for (const name of readdirSync(join(root, "papers")).filter((n) => n.endsWith(".
   const file = `papers/${name}`;
   if (!listed.has(file)) warnings.push(`${file} is not linked from data.js`);
   const hash = createHash("sha256").update(readFileSync(join(root, file))).digest("hex");
-  if (seen.has(hash)) warnings.push(`${file} is identical to ${seen.get(hash)}`);
+  if (seen.has(hash)) errors.push(`${file} is identical to ${seen.get(hash)}`);
   else seen.set(hash, file);
 }
 

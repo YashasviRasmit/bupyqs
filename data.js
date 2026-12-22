@@ -664,23 +664,6 @@ window.PYQ_DATA = [
   ],
   "sem": 6,
   "tag": "Specialization Elective"
- },
- {
-  "code": "CSET365",
-  "name": "Web Security",
-  "sems": [
-   5,
-   6
-  ],
-  "papers": [
-   {
-    "title": "Mid Semester",
-    "year": "2025",
-    "file": "papers/28-1.pdf"
-   }
-  ],
-  "sem": 6,
-  "tag": "Specialization Elective"
  }
 ];
 
@@ -714,6 +697,11 @@ window.SYLLABUS_EXTRA = [
  {
   "code": "CSET306",
   "name": "Undergraduate Research in Computer Science Engineering",
+  "sem": 6
+ },
+ {
+  "code": "CSET365",
+  "name": "Web Security",
   "sem": 6
  },
  {
