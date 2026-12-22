@@ -387,9 +387,14 @@ window.PYQ_DATA = [
   "code": "CSET203",
   "name": "Microprocessor And Computer Architecture",
   "sems": [
-   4
+   3
   ],
   "papers": [
+   {
+    "title": "End Semester",
+    "year": "2025",
+    "file": "papers/19-17.pdf"
+   },
    {
     "title": "Mid Semester",
     "year": "2025",
@@ -471,7 +476,7 @@ window.PYQ_DATA = [
     "file": "papers/19-16.pdf"
    }
   ],
-  "sem": 4
+  "sem": 3
  },
  {
   "code": "CSET206",
@@ -659,23 +664,6 @@ window.PYQ_DATA = [
   ],
   "sem": 6,
   "tag": "Specialization Elective"
- },
- {
-  "code": "CSET365",
-  "name": "Web Security",
-  "sems": [
-   5,
-   6
-  ],
-  "papers": [
-   {
-    "title": "Mid Semester",
-    "year": "2025",
-    "file": "papers/28-1.pdf"
-   }
-  ],
-  "sem": 6,
-  "tag": "Specialization Elective"
  }
 ];
 
@@ -709,6 +697,11 @@ window.SYLLABUS_EXTRA = [
  {
   "code": "CSET306",
   "name": "Undergraduate Research in Computer Science Engineering",
+  "sem": 6
+ },
+ {
+  "code": "CSET365",
+  "name": "Web Security",
   "sem": 6
  },
  {

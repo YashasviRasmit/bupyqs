@@ -10,8 +10,14 @@ writes a real HTML page for every year and semester at build time.
 ## Add a paper
 
 Drop the PDF in `papers/`, list it in `data.js`, and open a pull request. CI
-([`checks.yml`](.github/workflows/checks.yml)) checks that every listed paper exists and is
-a real PDF.
+([`checks.yml`](.github/workflows/checks.yml)) checks that every listed paper exists, is
+a real PDF and is not a copy of another paper, then runs the same build as Vercel and fails
+on any broken link. To run the checks yourself:
+
+```sh
+node tools/check-data.mjs
+node tools/prerender.mjs && node tools/check-links.mjs
+```
 
 ## Container and preview environments
 
