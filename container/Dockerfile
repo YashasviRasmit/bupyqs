@@ -6,7 +6,7 @@
 # (github.com/YashasviRasmit/launchpad) runs these images as preview environments.
 
 # Stage 1: run the same prerender step Vercel runs, so every page exists as real HTML.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /site
 COPY index.html app.js data.js seo.js styles.css robots.txt google372232ae41b7924b.html ./
 COPY icons ./icons
