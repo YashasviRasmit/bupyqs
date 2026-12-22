@@ -1,0 +1,36 @@
+# Runs on every pull request and push to main.
+# papers: every paper listed in data.js must exist, be a real PDF and not duplicate another
+#         file. PDFs nobody links to show up as warnings.
+# site:   runs the Vercel build (prerender) and fails on any broken internal link.
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  papers:
+    name: Paper index (files exist, real PDFs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node tools/check-data.mjs
+
+  site:
+    name: Site build and links (prerender, no broken links)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # The same build Vercel runs on every deploy (see vercel.json)
+      - run: node tools/prerender.mjs
+      - run: node tools/check-links.mjs

@@ -1,0 +1,11 @@
+# Weekly updates for the GitHub Actions and the container base images.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /container
+    schedule: { interval: weekly }
