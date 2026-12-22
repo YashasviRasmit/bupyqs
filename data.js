@@ -387,9 +387,14 @@ window.PYQ_DATA = [
   "code": "CSET203",
   "name": "Microprocessor And Computer Architecture",
   "sems": [
-   4
+   3
   ],
   "papers": [
+   {
+    "title": "End Semester",
+    "year": "2025",
+    "file": "papers/19-17.pdf"
+   },
    {
     "title": "Mid Semester",
     "year": "2025",
@@ -471,7 +476,7 @@ window.PYQ_DATA = [
     "file": "papers/19-16.pdf"
    }
   ],
-  "sem": 4
+  "sem": 3
  },
  {
   "code": "CSET206",
