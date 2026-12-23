@@ -359,6 +359,42 @@ window.PYQ_DATA = [
   "tag": "Specialization Core I \u00b7 Cyber Security"
  },
  {
+  "code": "CSET214",
+  "name": "Data Analysis Using Python",
+  "sems": [
+   3
+  ],
+  "papers": [
+   {
+    "title": "Makeup Examination",
+    "year": "2025",
+    "file": "papers/29-1.pdf"
+   },
+   {
+    "title": "Supplementary Examination",
+    "year": "2025",
+    "file": "papers/29-2.pdf"
+   },
+   {
+    "title": "End Semester",
+    "year": "2023",
+    "file": "papers/29-3.pdf"
+   },
+   {
+    "title": "End Semester",
+    "year": "2022",
+    "file": "papers/29-4.pdf"
+   },
+   {
+    "title": "Supplementary Examination",
+    "year": "2022-23",
+    "file": "papers/29-5.pdf"
+   }
+  ],
+  "sem": 3,
+  "tag": "Specialization Core I \u00b7 Data Science"
+ },
+ {
   "code": "CSET240",
   "name": "Probability And Statistics",
   "sems": [
